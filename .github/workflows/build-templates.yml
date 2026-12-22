@@ -1,0 +1,56 @@
+name: Build E2B template
+
+on:
+  push:
+    tags: ['*']
+  workflow_dispatch:
+
+concurrency:
+  group: build-templates-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Check E2B_API_KEY
+        env:
+          E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
+        run: |
+          if [ -z "$E2B_API_KEY" ]; then
+            echo "::error title=Missing E2B key::Repository secret E2B_API_KEY is unset or empty."
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Build throng-agent
+        id: build
+        env:
+          E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
+        run: npm run build
+
+      - name: Job summary
+        if: always()
+        run: |
+          version=$(sed -nE "s/^export const IMAGE_VERSION = '(.*)'$/\1/p" src/template.ts)
+          if [ "${{ steps.build.outcome }}" = "success" ]; then result=built; else result=failed; fi
+          {
+            echo "## throng-agent"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Template | \`throng-agent\` |"
+            echo "| Image | \`ghcr.io/col/throng-agent:${version}\` |"
+            echo "| Ref | \`${{ github.ref_name }}\` |"
+            echo "| Result | ${result} |"
+          } >> "$GITHUB_STEP_SUMMARY"
