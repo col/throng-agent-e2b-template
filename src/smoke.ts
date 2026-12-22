@@ -77,8 +77,8 @@ async function main() {
     const pgVersion = await run(`${PSQL} 'SHOW server_version_num'`)
     check('postgres version', Number(pgVersion) >= Number(POSTGRES_VERSION) * 10000, pgVersion)
 
-    const chromium = await run('~/.cache/ms-playwright/chromium-*/chrome-linux/chrome --version 2>&1 || true')
-    check('playwright chromium', /^(Google )?Chrom(e|ium) \d+/.test(chromium), chromium)
+    const chromium = await run('~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome --version 2>&1 || true')
+    check('playwright chromium', /Chrom(e|ium)\b.*\d+\.\d+/.test(chromium), chromium)
 
     console.log('SMOKE OK')
   } finally {
