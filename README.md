@@ -31,7 +31,8 @@ configure-gcloud-credentials --project my-gcp-project   # or set GCLOUD_PROJECT
 
 It writes the key to `~/.config/gcloud/application_default_credentials.json` (mode
 600), so Terraform and Google client libraries pick it up as application default
-credentials too. It exits 1 without touching anything if the variable is unset.
+credentials too. It exits 1 without touching anything if `AGENT_READONLY_KEY_B64` is
+unset.
 
 ## Setup
 
@@ -50,8 +51,9 @@ npm run smoke           # boots a sandbox and checks the toolchain
 npm run smoke -- <name> # smoke a different template name
 ```
 
-The smoke test checks the control server, Node, gcloud, Terraform, Elixir, Hex,
-Postgres and Playwright's Chromium against the versions in `src/template.ts`.
+The smoke test checks Node, gcloud, Terraform and Elixir against the pins in
+`src/template.ts`, plus Postgres 18 or newer, Hex, Playwright's Chromium and the
+control server's health.
 
 ## Building your own
 
@@ -74,8 +76,9 @@ CI needs the `E2B_API_KEY` repository secret.
 
 ## Keeping your E2B account private
 
-Actions logs on a public repo are public, and the E2B SDK's default build logger
-prints the template ID, build ID and team namespace. So:
+Actions logs on a public repo are public. The E2B SDK's default build logger prints
+the template ID and build ID, and error messages can include the namespace-qualified
+template name (`<team>/<template>`). So:
 
 - `npm run build` uses a redacting logger ([`src/redacting-logger.ts`](src/redacting-logger.ts))
   that drops the ID line and replaces any later occurrence of those IDs, and any

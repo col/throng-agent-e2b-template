@@ -54,3 +54,13 @@ test('passes ordinary lines through', () => {
   logger.onBuildLogs(entry)
   assert.deepEqual(lines, [entry.toString()])
 })
+
+test('drops a reworded template created line and redacts its ids', () => {
+  const { lines, feed } = setup()
+  feed('Template created with ID: tmpl_x1, Build ID: bld_y2, Tags: latest')
+  assert.equal(lines.length, 0)
+  feed('Build bld_y2 of tmpl_x1 finished')
+  assert.equal(lines.length, 1)
+  assert.ok(!lines[0].includes('tmpl_x1'))
+  assert.ok(!lines[0].includes('bld_y2'))
+})
