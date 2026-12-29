@@ -3,9 +3,9 @@ import { Template, type TemplateClass } from 'e2b'
 
 export const TEMPLATE_NAME = 'throng-agent'
 export const IMAGE = 'ghcr.io/col/throng-agent'
-export const IMAGE_VERSION = '0.4.2'
+export const IMAGE_VERSION = '0.5.0'
 export const BETA_TEMPLATE_NAME = 'throng-agent-beta'
-export const BETA_IMAGE_VERSION = '0.5.0-beta.1'
+export const BETA_IMAGE_VERSION = '0.5.0'
 export const CHANNELS = {
   stable: { name: TEMPLATE_NAME, imageVersion: IMAGE_VERSION },
   beta: { name: BETA_TEMPLATE_NAME, imageVersion: BETA_IMAGE_VERSION },

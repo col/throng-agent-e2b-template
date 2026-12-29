@@ -19,7 +19,8 @@ test('channels carry distinct names and the pins they declare', () => {
   assert.equal(CHANNELS.stable.imageVersion, IMAGE_VERSION)
   assert.equal(CHANNELS.beta.imageVersion, BETA_IMAGE_VERSION)
   assert.notEqual(CHANNELS.stable.name, CHANNELS.beta.name)
-  assert.notEqual(CHANNELS.stable.imageVersion, CHANNELS.beta.imageVersion)
+  // The pins are separate constants but may hold the same version: promotion
+  // copies the beta pin into the stable one.
 })
 
 test('makeTemplate embeds the given image version', () => {
@@ -35,7 +36,6 @@ test('makeTemplate defaults to the stable pin', () => {
 test('the two channels differ only in image pin', () => {
   const stable = Template.toDockerfile(makeTemplate(CHANNELS.stable.imageVersion))
   const beta = Template.toDockerfile(makeTemplate(CHANNELS.beta.imageVersion))
-  assert.notEqual(stable, beta)
   assert.equal(
     stable.replace(`:${CHANNELS.stable.imageVersion}`, ':PIN'),
     beta.replace(`:${CHANNELS.beta.imageVersion}`, ':PIN'),
