@@ -38,28 +38,26 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-      - name: Build template
+      - name: Build templates
         id: build
         env:
           E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
         run: npm run build
 
-      - name: Job summary
-        if: always()
+      # build.ts writes its own summary and sets summarised=true when it finishes the table.
+      # If it stopped earlier, say only what is known.
+      - name: Job summary fallback
+        if: always() && steps.build.outputs.summarised != 'true'
         env:
-          REF_NAME: ${{ github.ref_name }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
         run: |
-          version=$(sed -nE "s/^export const IMAGE_VERSION = '(.*)'$/\1/p" src/template.ts)
-          template=$(sed -nE "s/^export const TEMPLATE_NAME = '(.*)'$/\1/p" src/template.ts)
-          if [ "$BUILD_OUTCOME" = "success" ]; then result=built; else result=failed; fi
           {
-            echo "## ${template}"
             echo ""
-            echo "| | |"
-            echo "|---|---|"
-            echo "| Template | \`${template}\` |"
-            echo "| Image | \`ghcr.io/col/throng-agent:${version}\` |"
-            echo "| Ref | \`${REF_NAME}\` |"
-            echo "| Result | ${result} |"
+            if [ "$BUILD_OUTCOME" = "skipped" ]; then
+              echo "## Build E2B templates"
+              echo ""
+              echo "Nothing was built: the build step was skipped."
+            else
+              echo "Results unknown (build step ${BUILD_OUTCOME}). A template may have been published before it stopped."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

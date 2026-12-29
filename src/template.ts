@@ -4,6 +4,19 @@ import { Template, type TemplateClass } from 'e2b'
 export const TEMPLATE_NAME = 'throng-agent'
 export const IMAGE = 'ghcr.io/col/throng-agent'
 export const IMAGE_VERSION = '0.4.2'
+export const BETA_TEMPLATE_NAME = 'throng-agent-beta'
+export const BETA_IMAGE_VERSION = '0.5.0-beta.1'
+export const CHANNELS = {
+  stable: { name: TEMPLATE_NAME, imageVersion: IMAGE_VERSION },
+  beta: { name: BETA_TEMPLATE_NAME, imageVersion: BETA_IMAGE_VERSION },
+} as const
+export type Channel = keyof typeof CHANNELS
+
+export function resolveChannels(arg: string | undefined): Channel[] {
+  if (arg === undefined) return ['stable', 'beta']
+  if (arg === 'stable' || arg === 'beta') return [arg]
+  throw new Error(`Unknown channel '${arg}'. Expected 'stable' or 'beta', or no argument to build both.`)
+}
 export const RESOURCES = { cpuCount: 4, memoryMB: 4096 }
 
 export const NODE_VERSION = '24.24.0'
@@ -21,10 +34,10 @@ const BASE_NODE = '/usr/local/bin/node'
 const PGDG_KEY = '/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc'
 const GCLOUD_KEY = '/usr/share/keyrings/cloud.google.asc'
 
-export function makeTemplate(): TemplateClass {
+export function makeTemplate(imageVersion: string = IMAGE_VERSION): TemplateClass {
   // Copy sources resolve against this; the SDK's default is this file's directory.
   return Template({ fileContextPath: path.join(__dirname, '..') })
-    .fromImage(`${IMAGE}:${IMAGE_VERSION}`)
+    .fromImage(`${IMAGE}:${imageVersion}`)
     .runCmd(
       'sudo apt-get update && sudo apt-get install -y --no-install-recommends ' +
         'build-essential autoconf m4 libncurses-dev libssl-dev automake libxml2-utils ' +

@@ -1,10 +1,24 @@
 # throng-agent E2B template
 
-Defines and publishes `throng-agent`, the [E2B](https://e2b.dev) sandbox template
-that Throng agents run in. It is public so you can also use it as a reference for
+Defines and publishes `throng-agent` and `throng-agent-beta`, the [E2B](https://e2b.dev)
+sandbox templates that Throng agents run in. It is public so you can also use it as a reference for
 building your own E2B template.
 
+## Channels
+
+Two templates are built from the same recipe, each from its own image pin:
+
+| Channel | Template | Image pin | Constant |
+|---|---|---|---|
+| stable | `throng-agent` | `ghcr.io/col/throng-agent:0.4.2` | `IMAGE_VERSION` |
+| beta | `throng-agent-beta` | `ghcr.io/col/throng-agent:0.5.0-beta.1` | `BETA_IMAGE_VERSION` |
+
+Stable is what everyone runs, and it moves only by a deliberate promotion commit
+that changes `IMAGE_VERSION`. Soaks run on beta.
+
 ## What's in the sandbox
+
+The table describes the stable pin. Beta differs only in the base image.
 
 | | |
 |---|---|
@@ -45,8 +59,10 @@ npm install
 
 ```bash
 npm run typecheck
-npm test                # unit tests for the redacting logger
-npm run build           # builds and publishes throng-agent
+npm test                # unit tests for the redacting logger and the channels
+npm run build           # builds and publishes both templates
+npm run build stable    # builds and publishes throng-agent only
+npm run build beta      # builds and publishes throng-agent-beta only
 npm run smoke           # boots a sandbox and checks the toolchain
 npm run smoke -- <name> # smoke a different template name
 ```
@@ -58,7 +74,7 @@ control server's health.
 ## Building your own
 
 1. Fork this repo.
-2. Change `TEMPLATE_NAME` and the pins in `src/template.ts`, and edit the build
+2. Change the template names and the pins in `src/template.ts`, and edit the build
    steps in `makeTemplate()` to suit.
 3. Add your `E2B_API_KEY` as a repository secret (Settings > Secrets and variables >
    Actions), or put it in `.env` to build locally.
@@ -66,11 +82,12 @@ control server's health.
 
 ## Releasing
 
-1. Bump `IMAGE_VERSION` (or any toolchain version) in `src/template.ts` and commit.
+1. Bump `BETA_IMAGE_VERSION` to soak a new image, or `IMAGE_VERSION` to promote one
+   to stable (or bump any toolchain version), in `src/template.ts` and commit.
 2. Push a tag. [CI](.github/workflows/build-templates.yml) typechecks, runs the
-   tests, then rebuilds and publishes `throng-agent`. It can also be run by hand
+   tests, then rebuilds and publishes both `throng-agent` and `throng-agent-beta`. It can also be run by hand
    from the Actions tab.
-3. Run `npm run smoke` locally to verify.
+3. Run `npm run smoke` (and `npm run smoke -- throng-agent-beta`) locally to verify.
 
 CI needs the `E2B_API_KEY` repository secret.
 
@@ -83,7 +100,7 @@ template name (`<team>/<template>`). So:
 - `npm run build` uses a redacting logger ([`src/redacting-logger.ts`](src/redacting-logger.ts))
   that drops the ID line and replaces any later occurrence of those IDs, and any
   `<team>/<template>` namespace, with `***`. Errors are redacted the same way.
-- The CI job summary only reports the template name, image, ref and a built/failed
+- The CI job summary only reports each template's name, image, the ref and a built/failed
   result.
 - The smoke test prints sandbox hosts, so it runs locally only and never from CI.
 - The workflow only runs on tag pushes and manual dispatch, never on pull requests,
