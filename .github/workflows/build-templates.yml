@@ -38,28 +38,18 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-      - name: Build template
+      - name: Build templates
         id: build
         env:
           E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
         run: npm run build
 
-      - name: Job summary
-        if: always()
-        env:
-          REF_NAME: ${{ github.ref_name }}
-          BUILD_OUTCOME: ${{ steps.build.outcome }}
+      # build.ts writes the per-template summary itself. This covers the cases where it never ran.
+      - name: Job summary fallback
+        if: always() && steps.build.outcome != 'success' && steps.build.outcome != 'failure'
         run: |
-          version=$(sed -nE "s/^export const IMAGE_VERSION = '(.*)'$/\1/p" src/template.ts)
-          template=$(sed -nE "s/^export const TEMPLATE_NAME = '(.*)'$/\1/p" src/template.ts)
-          if [ "$BUILD_OUTCOME" = "success" ]; then result=built; else result=failed; fi
           {
-            echo "## ${template}"
+            echo "## Build E2B templates"
             echo ""
-            echo "| | |"
-            echo "|---|---|"
-            echo "| Template | \`${template}\` |"
-            echo "| Image | \`ghcr.io/col/throng-agent:${version}\` |"
-            echo "| Ref | \`${REF_NAME}\` |"
-            echo "| Result | ${result} |"
+            echo "Nothing was built: the build step was ${{ steps.build.outcome }}."
           } >> "$GITHUB_STEP_SUMMARY"
