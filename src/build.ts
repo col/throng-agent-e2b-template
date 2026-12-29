@@ -2,63 +2,69 @@ import 'dotenv/config'
 import { appendFileSync } from 'node:fs'
 import { Template } from 'e2b'
 import { createRedactingLogger } from './redacting-logger'
-import { CHANNELS, IMAGE, RESOURCES, makeTemplate, resolveChannels } from './template'
+import { summaryHeader, summaryRow } from './summary'
+import { CHANNELS, IMAGE, RESOURCES, makeTemplate, resolveChannels, type Channel } from './template'
 
-type Result = 'built' | 'failed' | 'not attempted'
+const loggers = {
+  stable: createRedactingLogger(CHANNELS.stable.name),
+  beta: createRedactingLogger(CHANNELS.beta.name),
+}
 
-// Only names, image refs and results go to the public job summary.
-function writeSummary(rows: { name: string; image: string; result: Result }[]) {
-  const file = process.env.GITHUB_STEP_SUMMARY
-  if (!file) return
-  const lines = [
-    '## Build E2B templates',
-    '',
-    '| Template | Image | Result |',
-    '|---|---|---|',
-    ...rows.map((r) => `| \`${r.name}\` | \`${r.image}\` | ${r.result} |`),
-  ]
-  if (process.env.GITHUB_REF_NAME) lines.push('', `Ref: \`${process.env.GITHUB_REF_NAME}\``)
-  appendFileSync(file, lines.join('\n') + '\n')
+function redactAll(text: string): string {
+  return loggers.stable.redact(loggers.beta.redact(text))
+}
+
+function describe(err: unknown): string {
+  return redactAll(err instanceof Error ? `${err.name}: ${err.message}` : String(err))
+}
+
+// Each row is appended as soon as its result is known, so an interrupted run still
+// shows what finished. Only names, image refs and results go to the public summary.
+function appendSummary(text: string) {
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text)
+}
+
+// Tells the workflow that the summary is complete, so its fallback stays silent.
+function markSummarised() {
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'summarised=true\n')
 }
 
 async function main() {
   const channels = resolveChannels(process.argv[2])
-  const rows = channels.map((c) => ({
-    name: CHANNELS[c].name,
-    image: `${IMAGE}:${CHANNELS[c].imageVersion}`,
-    result: 'not attempted' as Result,
-  }))
-  let failure: unknown
-  let failedLogger: ReturnType<typeof createRedactingLogger> | undefined
+  const image = (c: Channel) => `${IMAGE}:${CHANNELS[c].imageVersion}`
+  appendSummary(summaryHeader(process.env.GITHUB_REF_NAME))
 
-  for (const [i, channel] of channels.entries()) {
+  let failed = false
+  let failure: unknown
+  for (const channel of channels) {
     const { name, imageVersion } = CHANNELS[channel]
-    const logger = createRedactingLogger(name)
-    console.log(`Building ${name} from ${rows[i].image} (${RESOURCES.cpuCount} vCPU / ${RESOURCES.memoryMB} MB)`)
+    if (failed) {
+      appendSummary(summaryRow(name, image(channel), 'not attempted'))
+      continue
+    }
+    console.log(`Building ${name} from ${image(channel)} (${RESOURCES.cpuCount} vCPU / ${RESOURCES.memoryMB} MB)`)
     try {
       await Template.build(makeTemplate(imageVersion), name, {
         ...RESOURCES,
-        onBuildLogs: logger.onBuildLogs,
+        onBuildLogs: loggers[channel].onBuildLogs,
       })
-      rows[i].result = 'built'
-      console.log(`Built ${name} from ${rows[i].image}`)
+      appendSummary(summaryRow(name, image(channel), 'built'))
+      console.log(`Built ${name} from ${image(channel)}`)
     } catch (err) {
-      rows[i].result = 'failed'
+      failed = true
       failure = err
-      failedLogger = logger
-      break
+      appendSummary(summaryRow(name, image(channel), 'failed'))
     }
   }
 
-  writeSummary(rows)
-  if (failure !== undefined) {
-    const text = failure instanceof Error ? `${failure.name}: ${failure.message}` : String(failure)
-    console.error('BUILD FAILED:', failedLogger!.redact(text))
+  markSummarised()
+  if (failed) {
+    console.error('BUILD FAILED:', describe(failure))
     process.exit(1)
   }
 }
 
 main().catch((err) => {
-  console.error('BUILD FAILED:', err instanceof Error ? err.message : String(err))
+  console.error('BUILD FAILED:', describe(err))
   process.exit(1)
 })

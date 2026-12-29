@@ -44,12 +44,20 @@ jobs:
           E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
         run: npm run build
 
-      # build.ts writes the per-template summary itself. This covers the cases where it never ran.
+      # build.ts writes its own summary and sets summarised=true when it finishes the table.
+      # If it stopped earlier, say only what is known.
       - name: Job summary fallback
-        if: always() && steps.build.outcome != 'success' && steps.build.outcome != 'failure'
+        if: always() && steps.build.outputs.summarised != 'true'
+        env:
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
         run: |
           {
-            echo "## Build E2B templates"
             echo ""
-            echo "Nothing was built: the build step was ${{ steps.build.outcome }}."
+            if [ "$BUILD_OUTCOME" = "skipped" ]; then
+              echo "## Build E2B templates"
+              echo ""
+              echo "Nothing was built: the build step was skipped."
+            else
+              echo "Results unknown (build step ${BUILD_OUTCOME}). A template may have been published before it stopped."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
